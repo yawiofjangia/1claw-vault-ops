@@ -1,6 +1,6 @@
 # 1claw-vault-ops
 
-`1claw-vault-ops` is a stdlib-only Python CLI that talks to the [1Claw](https://1claw.co) vault API through one shared client: inject secrets into a child process, audit a key’s blast radius (metadata only), fetch a masked greeting as a tiny agent would, diff `.env` key names against vault secret names, and run an end-to-end agent onboarding checklist that chains those gates into a single pass/fail runbook. It merges and supersedes the four earlier single-purpose tools — `1claw-env-run`, `1claw-access-audit`, `1claw-agent-hello`, and `1claw-env-diff` — into one shared client and one entry point (`python3 -m vault_ops`).
+`1claw-vault-ops` is a stdlib-only Python CLI that talks to the [1Claw](https://1claw.co) vault API through one shared client: inject secrets into a child process, audit a key’s blast radius (metadata only), check which secrets are due for rotation (`rotate-check`, metadata only), fetch a masked greeting as a tiny agent would, diff `.env` key names against vault secret names, and run an end-to-end agent onboarding checklist that chains those gates into a single pass/fail runbook. It merges and supersedes the four earlier single-purpose tools — `1claw-env-run`, `1claw-access-audit`, `1claw-agent-hello`, and `1claw-env-diff` — into one shared client and one entry point (`python3 -m vault_ops`).
 
 ## Agent onboarding scenario
 
@@ -36,6 +36,33 @@ Or use the shipped demo script (same flow, with a short header):
 export ONECLAW_API_KEY=<your-key>
 ./demo/onboard-demo.sh
 ```
+
+## Weekly vault hygiene scenario
+
+Run a weekly (or CI) hygiene pass that measures blast radius, then fails the job when any secret is past the rotation age threshold — both steps are metadata-only and safe to schedule:
+
+```bash
+export ONECLAW_API_KEY=<your-key>
+python3 -m vault_ops audit
+python3 -m vault_ops rotate-check --max-age-days 90
+```
+
+Example `rotate-check` output when something is overdue:
+
+```
+1Claw rotation check
+====================
+Generated : 2026-04-01T12:00:00Z
+Threshold : max age 90 days
+
+Vault: default (vault-1)
+  - db/password  age=120d  v2  created 2025-12-01  [STALE]
+  - api-keys/openai  age=200d  v1  created 2025-09-13  [STALE] [NEVER ROTATED]
+
+Rotation check: 5 secret(s) checked, 2 stale, 1 never rotated.
+```
+
+Exit `1` when at least one secret is stale (fail the CI job); exit `0` when everything is within policy.
 
 ## Install / run
 
@@ -84,6 +111,22 @@ python3 -m vault_ops audit --audit-limit 20
 |------|---------|---------|
 | `--vault` | all | Restrict to one vault (name or id) |
 | `--audit-limit` | `10` | Recent audit events to summarise |
+| `--json` | off | Machine-readable report |
+
+### `rotate-check` — rotation / staleness report (metadata only)
+
+Lists secrets whose `created_at` age exceeds `--max-age-days` (`[STALE]`) and/or whose `version` is still `<= 1` (`[NEVER ROTATED]`). Uses list-secrets metadata only — never calls get-secret. Exit `1` when any secret is stale; exit `0` when none are.
+
+```bash
+python3 -m vault_ops rotate-check
+python3 -m vault_ops rotate-check --max-age-days 90
+python3 -m vault_ops rotate-check --vault prod --json
+```
+
+| Flag | Default | Meaning |
+|------|---------|---------|
+| `--vault` | all | Restrict to one vault (name or id) |
+| `--max-age-days` | `90` | Flag secrets older than this many days |
 | `--json` | off | Machine-readable report |
 
 ### `hello` — agent greeting demo
@@ -150,10 +193,11 @@ python3 -m vault_ops onboard --skip-run
 - **API key from the environment only.** Read from `ONECLAW_API_KEY`, never from a file, never printed. Prefer a scoped agent key for runtime agents; use a personal key for admin/onboarding.
 - **Audit trail.** Every `secret.read` is recorded by 1Claw; `hello` and onboard VERIFY read that event back so access is demonstrably logged.
 - **Scoped agent keys.** Use `audit` / onboard AUDIT to measure blast radius before handing a key to an agent; shrink the key’s reach if the warning fires.
+- **`rotate-check` is metadata-only.** It never fetches secret values, so it is safe to run in CI on a schedule.
 
 ## Tests
 
-Offline only — mocks the client layer, no network, no API key required:
+Offline only — mocks the client layer, no network, no API key required (`tests/test_vault_ops.py`, `tests/test_rotate.py`, `tests/test_audit.py`):
 
 ```bash
 python3 -m unittest discover -s tests -v
