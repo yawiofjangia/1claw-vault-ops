@@ -1,0 +1,210 @@
+{
+  "label": "FIXTURE",
+  "description": "Deterministic access-review snapshot for 1claw-access-review. Not live data. Models principals, grants, secrets, and audit usage so least-privilege checks are reproducible.",
+  "fixed_now": "2026-12-01T12:00:00Z",
+  "vaults": [
+    {
+      "id": "vault-demo-prod",
+      "name": "prod",
+      "environment": "production"
+    },
+    {
+      "id": "vault-demo-staging",
+      "name": "staging",
+      "environment": "staging"
+    }
+  ],
+  "secrets_by_vault": {
+    "vault-demo-prod": [
+      {
+        "path": "prod/stripe-secret",
+        "type": "generic",
+        "version": 4,
+        "created_at": "2024-01-01T00:00:00Z",
+        "updated_at": "2025-08-01T00:00:00Z"
+      },
+      {
+        "path": "prod/aws-access",
+        "type": "generic",
+        "version": 2,
+        "created_at": "2025-01-01T00:00:00Z",
+        "updated_at": "2026-01-01T00:00:00Z"
+      },
+      {
+        "path": "prod/db-password",
+        "type": "generic",
+        "version": 3,
+        "created_at": "2025-06-01T00:00:00Z",
+        "updated_at": "2026-10-01T00:00:00Z"
+      }
+    ],
+    "vault-demo-staging": [
+      {
+        "path": "staging/cache-token",
+        "type": "generic",
+        "version": 2,
+        "created_at": "2026-01-01T00:00:00Z",
+        "updated_at": "2026-11-01T00:00:00Z"
+      },
+      {
+        "path": "staging/stripe-test",
+        "type": "generic",
+        "version": 1,
+        "created_at": "2026-09-01T00:00:00Z",
+        "updated_at": "2026-09-01T00:00:00Z"
+      }
+    ]
+  },
+  "principals": [
+    {
+      "id": "human-owner",
+      "name": "vault-owner",
+      "kind": "human",
+      "environment": "production",
+      "role": "owner"
+    },
+    {
+      "id": "agent-billing",
+      "name": "billing-agent",
+      "kind": "agent",
+      "environment": "production",
+      "role": "runtime"
+    },
+    {
+      "id": "agent-ci",
+      "name": "ci-staging-bot",
+      "kind": "agent",
+      "environment": "staging",
+      "role": "runtime"
+    },
+    {
+      "id": "key-analytics",
+      "name": "analytics-reader",
+      "kind": "api_key",
+      "environment": "development",
+      "role": "reader"
+    },
+    {
+      "id": "key-legacy",
+      "name": "legacy-ops-key",
+      "kind": "api_key",
+      "environment": "production",
+      "role": "admin"
+    }
+  ],
+  "grants": [
+    {
+      "id": "grant-owner-prod",
+      "principal_id": "human-owner",
+      "vault_id": "vault-demo-prod",
+      "scope": "vault",
+      "paths": ["*"],
+      "permission": "admin",
+      "created_at": "2025-01-01T00:00:00Z",
+      "last_used_at": "2026-11-28T09:00:00Z"
+    },
+    {
+      "id": "grant-billing-stripe",
+      "principal_id": "agent-billing",
+      "vault_id": "vault-demo-prod",
+      "scope": "path",
+      "paths": ["prod/stripe-secret"],
+      "permission": "read",
+      "created_at": "2026-06-01T00:00:00Z",
+      "last_used_at": "2026-11-30T18:00:00Z"
+    },
+    {
+      "id": "grant-ci-staging",
+      "principal_id": "agent-ci",
+      "vault_id": "vault-demo-staging",
+      "scope": "path",
+      "paths": ["staging/cache-token", "staging/stripe-test"],
+      "permission": "read",
+      "created_at": "2026-08-01T00:00:00Z",
+      "last_used_at": "2026-11-29T12:00:00Z"
+    },
+    {
+      "id": "grant-ci-prod-leak",
+      "principal_id": "agent-ci",
+      "vault_id": "vault-demo-prod",
+      "scope": "path",
+      "paths": ["prod/aws-access"],
+      "permission": "read",
+      "created_at": "2026-07-15T00:00:00Z",
+      "last_used_at": "2026-08-01T00:00:00Z",
+      "note": "staging agent still holds a prod path grant"
+    },
+    {
+      "id": "grant-analytics-overbroad",
+      "principal_id": "key-analytics",
+      "vault_id": "vault-demo-prod",
+      "scope": "vault",
+      "paths": ["*"],
+      "permission": "read",
+      "created_at": "2026-03-01T00:00:00Z",
+      "last_used_at": "2026-04-10T00:00:00Z",
+      "note": "dev key with vault-wide prod read — over-broad + dormant + prod_by_nonprod"
+    },
+    {
+      "id": "grant-legacy-dormant",
+      "principal_id": "key-legacy",
+      "vault_id": "vault-demo-prod",
+      "scope": "path",
+      "paths": ["prod/db-password"],
+      "permission": "read",
+      "created_at": "2024-06-01T00:00:00Z",
+      "last_used_at": null,
+      "note": "never used according to audit / last_used_at"
+    },
+    {
+      "id": "grant-billing-staging-ok",
+      "principal_id": "agent-billing",
+      "vault_id": "vault-demo-staging",
+      "scope": "path",
+      "paths": ["staging/stripe-test"],
+      "permission": "read",
+      "created_at": "2026-09-01T00:00:00Z",
+      "last_used_at": "2026-11-20T00:00:00Z"
+    }
+  ],
+  "audit_events": [
+    {
+      "action": "secret.read",
+      "actor_id": "agent-billing",
+      "actor_type": "agent",
+      "vault_id": "vault-demo-prod",
+      "path": "prod/stripe-secret",
+      "timestamp": "2026-11-30T18:00:00Z"
+    },
+    {
+      "action": "secret.read",
+      "actor_id": "agent-ci",
+      "actor_type": "agent",
+      "vault_id": "vault-demo-staging",
+      "path": "staging/cache-token",
+      "timestamp": "2026-11-29T12:00:00Z"
+    },
+    {
+      "action": "secret.read",
+      "actor_id": "human-owner",
+      "actor_type": "human",
+      "vault_id": "vault-demo-prod",
+      "path": "prod/db-password",
+      "timestamp": "2026-11-28T09:00:00Z"
+    },
+    {
+      "action": "secret.read",
+      "actor_id": "key-analytics",
+      "actor_type": "api_key",
+      "vault_id": "vault-demo-prod",
+      "path": "prod/aws-access",
+      "timestamp": "2026-04-10T00:00:00Z"
+    },
+    {
+      "action": "api_key.create",
+      "actor_id": "human-owner",
+      "actor_type": "human",
+      "timestamp": "2026-03-01T00:00:00Z"
+    }
+  ]
+}

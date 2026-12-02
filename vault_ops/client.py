@@ -101,3 +101,34 @@ class OneClaw:
 
     def billing_usage(self):
         return self.get("/v1/billing/usage")
+
+    def list_agents(self):
+        """Optional: GET /v1/agents when the account exposes agent inventory."""
+        data = self.get("/v1/agents")
+        return data if isinstance(data, list) else data.get("agents", [])
+
+    def list_api_keys(self):
+        """Optional: GET /v1/api-keys when the account exposes key inventory."""
+        data = self.get("/v1/api-keys")
+        return data if isinstance(data, list) else data.get(
+            "api_keys", data.get("keys", [])
+        )
+
+    def list_grants(self, vault_id):
+        """Optional vault grants/shares. Tries grants then shares then access."""
+        for suffix in ("grants", "shares", "access"):
+            try:
+                data = self.get("/v1/vaults/%s/%s" % (vault_id, suffix))
+            except OneClawError as e:
+                if "HTTP 404" in str(e):
+                    continue
+                raise
+            if isinstance(data, list):
+                return data
+            for key in ("grants", "shares", "access", "items"):
+                if key in data and isinstance(data[key], list):
+                    return data[key]
+            return []
+        raise OneClawError(
+            "no grants/shares/access endpoint for vault %s" % vault_id
+        )

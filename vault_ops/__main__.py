@@ -3,7 +3,16 @@
 import sys
 
 from . import __version__
-from . import cmd_audit, cmd_diff, cmd_hello, cmd_onboard, cmd_rotate, cmd_run
+from . import (
+    cmd_access_review,
+    cmd_audit,
+    cmd_diff,
+    cmd_hello,
+    cmd_onboard,
+    cmd_rotate,
+    cmd_run,
+    cmd_secret_watchdog,
+)
 
 
 def main(argv=None):
@@ -12,7 +21,8 @@ def main(argv=None):
 
     usage = (
         "usage: python3 -m vault_ops "
-        "{run,audit,hello,diff,onboard,rotate-check} ...\n"
+        "{run,audit,hello,diff,onboard,rotate-check,"
+        "secret-watchdog,access-review} ...\n"
         "       python3 -m vault_ops --version\n"
         "       python3 -m vault_ops --help"
     )
@@ -29,6 +39,8 @@ def main(argv=None):
         print("  diff     Diff .env key names against vault secret names")
         print("  onboard  Agent onboarding runbook (check → audit → verify → run)")
         print("  rotate-check  List secrets due for rotation (metadata only)")
+        print("  secret-watchdog  Prioritized rotation queue with risk scores")
+        print("  access-review    Team access matrix → least-privilege violations")
         print()
         print("Run `python3 -m vault_ops <subcommand> --help` for flags.")
         return 0
@@ -45,6 +57,8 @@ def main(argv=None):
         "diff": cmd_diff.main,
         "onboard": cmd_onboard.main,
         "rotate-check": cmd_rotate.main,
+        "secret-watchdog": cmd_secret_watchdog.main,
+        "access-review": cmd_access_review.main,
     }
     handler = dispatch.get(cmd)
     if handler is None:

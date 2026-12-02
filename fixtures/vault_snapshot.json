@@ -1,0 +1,72 @@
+{
+  "label": "FIXTURE",
+  "description": "Deterministic demo vault snapshot for 1claw-secret-watchdog. Not live data.",
+  "fixed_now": "2026-12-01T12:00:00Z",
+  "vaults": [
+    {
+      "id": "vault-demo-default",
+      "name": "default"
+    },
+    {
+      "id": "vault-demo-prod",
+      "name": "prod"
+    }
+  ],
+  "secrets_by_vault": {
+    "vault-demo-default": [
+      {
+        "path": "examples/hello",
+        "type": "generic",
+        "version": 2,
+        "created_at": "2026-09-01T00:00:00Z",
+        "updated_at": "2026-11-20T00:00:00Z"
+      },
+      {
+        "path": "db/password",
+        "type": "generic",
+        "version": 1,
+        "created_at": "2025-06-01T00:00:00Z",
+        "updated_at": "2025-06-01T00:00:00Z"
+      },
+      {
+        "path": "staging/cache-token",
+        "type": "generic",
+        "version": 3,
+        "created_at": "2025-01-01T00:00:00Z",
+        "updated_at": "2026-10-15T00:00:00Z"
+      }
+    ],
+    "vault-demo-prod": [
+      {
+        "path": "api-keys/openai",
+        "type": "generic",
+        "version": 1,
+        "created_at": "2025-03-01T00:00:00Z",
+        "updated_at": "2025-03-01T00:00:00Z"
+      },
+      {
+        "path": "prod/stripe-secret",
+        "type": "generic",
+        "version": 4,
+        "created_at": "2024-01-01T00:00:00Z",
+        "updated_at": "2025-08-01T00:00:00Z",
+        "expires_at": "2026-11-15T00:00:00Z"
+      },
+      {
+        "path": "prod/aws-access",
+        "type": "generic",
+        "version": 2,
+        "created_at": "2025-01-01T00:00:00Z",
+        "updated_at": "2026-01-01T00:00:00Z",
+        "expires_at": "2026-12-20T00:00:00Z"
+      },
+      {
+        "path": "internal/readme-note",
+        "type": "generic",
+        "version": 5,
+        "created_at": "2024-06-01T00:00:00Z",
+        "updated_at": "2026-11-01T00:00:00Z"
+      }
+    ]
+  }
+}

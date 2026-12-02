@@ -1,6 +1,62 @@
 # 1claw-vault-ops
 
-`1claw-vault-ops` is a stdlib-only Python CLI that talks to the [1Claw](https://1claw.co) vault API through one shared client: inject secrets into a child process, audit a key’s blast radius (metadata only), check which secrets are due for rotation (`rotate-check`, metadata only), fetch a masked greeting as a tiny agent would, diff `.env` key names against vault secret names, and run an end-to-end agent onboarding checklist that chains those gates into a single pass/fail runbook. It merges and supersedes the four earlier single-purpose tools — `1claw-env-run`, `1claw-access-audit`, `1claw-agent-hello`, and `1claw-env-diff` — into one shared client and one entry point (`python3 -m vault_ops`).
+`1claw-vault-ops` is a stdlib-only Python CLI that talks to the [1Claw](https://1claw.co) vault API through one shared client: inject secrets into a child process, audit a key’s blast radius (metadata only), check which secrets are due for rotation (`rotate-check`, metadata only), score a prioritized rotation queue (`secret-watchdog`), review team access as a least-privilege matrix (`access-review`), fetch a masked greeting as a tiny agent would, diff `.env` key names against vault secret names, and run an end-to-end agent onboarding checklist that chains those gates into a single pass/fail runbook. It merges and supersedes the earlier single-purpose tools — `1claw-env-run`, `1claw-access-audit`, `1claw-agent-hello`, `1claw-env-diff`, and (per admin feedback, 2026-12-02) `1claw-secret-watchdog` + `1claw-access-review` — into one shared client and one entry point (`python3 -m vault_ops`).
+
+## Merged in 2026-12-02 (per admin feedback)
+
+Admin feedback disqualified the standalone `1claw-secret-watchdog` and `1claw-access-review` projects as overlapping with vault-ops’ already-scored `rotate-check` and blast-radius `audit`. Both tools are now first-class subcommands here. They are **not** duplicates of the scored features:
+
+| Existing | New (merged) | What is new |
+|----------|--------------|-------------|
+| `rotate-check` | `secret-watchdog` | Ages from `updated_at` (not just `created_at`); honour `expires_at`; numeric risk score + CRITICAL/HIGH/MEDIUM/LOW band; recommended action; Markdown/JSON rotation reports + queue |
+| `audit` (blast radius of *this* key) | `access-review` | Team **who → what** access matrix across principals; over_broad / dormant / prod_by_nonprod violations; owner sign-off checklist |
+
+Both keep a deterministic `--demo` mode (labelled fixtures, no API key). Existing demo flows (`onboard`, `rotate-check`, YouTube video) are unchanged.
+
+### Demo: secret-watchdog
+
+```bash
+python3 -m vault_ops secret-watchdog --demo --dry-run
+```
+
+Sample verdict (7 secrets scanned → **4 flagged**, CRITICAL `prod/stripe-secret` score **105**):
+
+```
+1Claw secret watchdog  [FIXTURE DATA]
+======================================
+Generated : 2026-12-01T12:00:00Z
+Source    : fixture
+Threshold : rotate after 90 days
+
+Scanned 7 secret(s) across 2 vault(s); 4 flagged.
+Priority  : CRITICAL=1  HIGH=3  MEDIUM=0  LOW=0
+
+Prioritized rotation queue
+-------------------------
+  1. [CRITICAL score=105] prod :: prod/stripe-secret  age=487d (via updated_at)  v4 EXPIRED
+     action: Rotate immediately — secret is past its expires_at timestamp.
+     why: past explicit expiry; age >= 3x rotation threshold; sensitive path heuristic
+  ...
+Watchdog: 4 flagged for rotation.
+```
+
+### Demo: access-review
+
+```bash
+python3 -m vault_ops access-review --demo --dry-run
+```
+
+Sample verdict (**7 grants → 7 violations**, **4 CRITICAL**):
+
+```
+1Claw access review  [FIXTURE DATA]
+====================================
+Picture   : 2 vault(s), 5 secret(s), 5 principal(s), 7 grant(s)
+Violations: 7  (CRITICAL=4 HIGH=1 MEDIUM=1 LOW=1)
+By kind   : over_broad=2  dormant=3  prod_by_nonprod=2
+...
+Review: 7 violation(s) need owner sign-off.
+```
 
 ## Agent onboarding scenario
 
@@ -129,6 +185,47 @@ python3 -m vault_ops rotate-check --vault prod --json
 | `--max-age-days` | `90` | Flag secrets older than this many days |
 | `--json` | off | Machine-readable report |
 
+### `secret-watchdog` — prioritized rotation queue (merged 2026-12-02)
+
+Scans secret **metadata** (never values), ages from `updated_at` when present, scores risk, and emits a prioritized queue plus Markdown/JSON reports. Distinct from `rotate-check` (flat STALE/NEVER ROTATED CI gate).
+
+```bash
+python3 -m vault_ops secret-watchdog --demo
+python3 -m vault_ops secret-watchdog --demo --dry-run --fail-on-flagged
+python3 -m vault_ops secret-watchdog --vault prod --rotate-after-days 60
+```
+
+| Flag | Default | Meaning |
+|------|---------|---------|
+| `--vault` | all / `$ONECLAW_VAULT` | Restrict to one vault |
+| `--rotate-after-days` | `90` / `$ROTATE_AFTER_DAYS` | Age threshold |
+| `--out-dir` | `reports` | Report output directory |
+| `--demo` | off | Use labelled fixture snapshot |
+| `--dry-run` | off | Print only; do not write files |
+| `--json` | off | Full JSON report on stdout |
+| `--fail-on-flagged` | off | Exit `1` when queue non-empty |
+
+### `access-review` — team access matrix (merged 2026-12-02)
+
+Builds a who→what access picture, flags least-privilege violations (over_broad / dormant / prod_by_nonprod), and writes an owner sign-off checklist. Distinct from `audit` (blast radius of the key you are holding).
+
+```bash
+python3 -m vault_ops access-review --demo
+python3 -m vault_ops access-review --demo --dry-run --fail-on-violations
+python3 -m vault_ops access-review --vault prod --dormant-after-days 60
+```
+
+| Flag | Default | Meaning |
+|------|---------|---------|
+| `--vault` | all / `$ONECLAW_VAULT` | Restrict to one vault |
+| `--dormant-after-days` | `90` / `$DORMANT_AFTER_DAYS` | Unused-grant threshold |
+| `--audit-limit` | `100` | Audit events for usage evidence |
+| `--out-dir` | `reports` | Report output directory |
+| `--demo` | off | Use labelled fixture snapshot |
+| `--dry-run` | off | Print only; do not write files |
+| `--json` | off | Full JSON report on stdout |
+| `--fail-on-violations` | off | Exit `1` when any violation found |
+
 ### `hello` — agent greeting demo
 
 Same behaviour as `1claw-agent-hello`. Fetches a secret at runtime, displays it masked, then shows the matching `secret.read` audit event.
@@ -193,11 +290,12 @@ python3 -m vault_ops onboard --skip-run
 - **API key from the environment only.** Read from `ONECLAW_API_KEY`, never from a file, never printed. Prefer a scoped agent key for runtime agents; use a personal key for admin/onboarding.
 - **Audit trail.** Every `secret.read` is recorded by 1Claw; `hello` and onboard VERIFY read that event back so access is demonstrably logged.
 - **Scoped agent keys.** Use `audit` / onboard AUDIT to measure blast radius before handing a key to an agent; shrink the key’s reach if the warning fires.
-- **`rotate-check` is metadata-only.** It never fetches secret values, so it is safe to run in CI on a schedule.
+- **`rotate-check` / `secret-watchdog` / `access-review` are metadata-only.** They never fetch secret values, so they are safe to run in CI on a schedule.
+- **`access-review` never prints secret values.** The matrix lists paths and principals only.
 
 ## Tests
 
-Offline only — mocks the client layer, no network, no API key required (`tests/test_vault_ops.py`, `tests/test_rotate.py`, `tests/test_audit.py`):
+Offline only — mocks the client layer / uses labelled fixtures, no network, no API key required (existing vault-ops tests + ported secret-watchdog / access-review suites + `tests/test_merged_cli.py`):
 
 ```bash
 python3 -m unittest discover -s tests -v
